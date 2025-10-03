@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MentorX - Teacher Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f3f4f6; 
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+            overflow: auto;
+        }
+        .modal-content {
+            margin: 20px auto;
+            width: 95%;
+            max-width: 1200px;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            max-height: 95vh;
+            overflow-y: auto;
+        }
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            position: sticky;
+            top: 0;
+            background: white;
+            padding: 5px;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1001;
+        }
+        .close:hover {
+            color: black;
+            background: #f3f4f6;
+        }
+        .document-viewer {
+            width: 100%;
+            min-height: 500px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            background: #f9fafb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        .document-image {
+            max-width: 100%;
+            max-height: 70vh;
+            display: block;
+            margin: 0 auto;
+            border-radius: 5px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .document-pdf {
+            width: 100%;
+            height: 70vh;
+            border: none;
+            border-radius: 5px;
+        }
+        .document-placeholder {
+            text-align: center;
+            padding: 40px;
+            color: #6b7280;
+        }
+        .document-placeholder i {
+            font-size: 48px;
+            margin-bottom: 16px;
+            display: block;
+        }
+        .file-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-block;
+        }
+        .status-pending {
+            background-color: #fef3c7;
+            color: #d97706;
+        }
+        .status-approved {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .status-rejected {
+            background-color: #fee2e2;
+            color: #dc2626;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-accept {
+            background: #10b981;
+            color: white;
+        }
+        .btn-accept:hover {
+            background: #059669;
+        }
+        .btn-reject {
+            background: #ef4444;
+            color: white;
+        }
+        .btn-reject:hover {
+            background: #dc2626;
+        }
+        .btn-download {
+            background: #3b82f6;
+            color: white;
+        }
+        .btn-download:hover {
+            background: #2563eb;
+        }
+        .btn-close {
+            background: #6b7280;
+            color: white;
+        }
+        .btn-close:hover {
+            background: #4b5563;
+        }
+        .zoom-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: #3b82f6;
+            color: white;
+            border-radius: 4px;
+            margin: 0 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .zoom-btn:hover {
+            background: #2563eb;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-green-600 text-white p-4">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold">MentorX - Teacher Dashboard</h1>
+            <div>
+                <span id="teacherName" class="mr-4">Teacher</span>
+                <button onclick="logout()" class="bg-green-700 hover:bg-green-800 px-4 py-2 rounded transition duration-200">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto p-4">
+        <!-- Welcome Section -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-2xl font-bold text-green-700 mb-2">Welcome, <span id="welcomeTeacherName">Teacher</span>!</h2>
+            <p class="text-gray-600">Manage your students, assign documents, and review submissions.</p>
+        </div>
+
+        <!-- Assigned Students -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h3 class="text-xl font-bold text-green-700 mb-4">Your Assigned Students</h3>
+            <div id="assignedStudents" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Students will be loaded here -->
+            </div>
+        </div>
+
+        <!-- Assign Documents Section -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h3 class="text-xl font-bold text-green-700 mb-4">Assign Documents to Students</h3>
+            
+            <!-- File Upload Option -->
+            <div class="mb-6 p-4 bg-green-50 rounded-lg">
+                <h4 class="font-semibold mb-2 text-green-800">Upload from Excel/CSV</h4>
+                <p class="text-sm text-gray-600 mb-3">Upload an Excel file with document names. Format: One column named "document" or "name".</p>
+                <div class="flex items-center space-x-4">
+                    <input type="file" id="documentFile" accept=".xlsx, .xls, .csv" class="flex-1 p-2 border border-gray-300 rounded">
+                    <button onclick="uploadDocumentFile()" class="py-2 px-4 bg-green-600 text-white rounded hover:bg-green-700 transition duration-200">
+                        Upload Documents
+                    </button>
+                </div>
+                <div id="fileUploadStatus" class="mt-2 text-sm"></div>
+            </div>
+
+            <!-- Manual Entry Option -->
+            <div class="p-4 bg-blue-50 rounded-lg">
+                <h4 class="font-semibold mb-2 text-blue-800">Manual Entry</h4>
+                <p class="text-sm text-gray-600 mb-3">Enter document names (one per line)</p>
+                <textarea id="manualDocuments" rows="4" placeholder="Enter document names here, one per line&#10;Example:&#10;Academic Transcript&#10;Identity Proof&#10;Resume" class="w-full p-3 border border-gray-300 rounded-lg mb-3"></textarea>
+                <button onclick="addManualDocuments()" class="py-2 px-4 bg-blue-600 text-white rounded hover:bg-blue-700 transition duration-200">
+                    Add Documents
+                </button>
+            </div>
+
+            <!-- Assigned Documents List -->
+            <div id="assignedDocuments" class="mt-6">
+                <h4 class="font-semibold mb-2 text-gray-800">Currently Assigned Documents:</h4>
+                <div id="documentsList" class="flex flex-wrap gap-2">
+                    <!-- Documents will be listed here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Student Uploads Section -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-xl font-bold text-green-700 mb-4">Student Uploads</h3>
+            <div class="overflow-x-auto">
+                <table class="min-w-full bg-white">
+                    <thead>
+                        <tr class="bg-green-100">
+                            <th class="py-3 px-4 border text-left">Student</th>
+                            <th class="py-3 px-4 border text-left">Document</th>
+                            <th class="py-3 px-4 border text-left">Upload Date</th>
+                            <th class="py-3 px-4 border text-left">Status</th>
+                            <th class="py-3 px-4 border text-left">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="studentUploadsTable">
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-4 flex justify-between items-center">
+                <div class="text-sm text-gray-600" id="uploadsCount">No uploads found</div>
+                <button onclick="printAllDocuments()" class="py-2 px-4 bg-green-600 text-white rounded hover:bg-green-700 transition duration-200">
+                    Print All Documents
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Document Viewer Modal -->
+    <div id="documentModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeDocumentModal()">&times;</span>
+            <h3 class="text-2xl font-bold mb-4" id="modalTitle">Document Viewer</h3>
+            
+            <!-- File Information -->
+            <div class="file-info">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <strong>Student:</strong> <span id="modalStudentName">-</span>
+                    </div>
+                    <div>
+                        <strong>Document:</strong> <span id="modalDocumentName">-</span>
+                    </div>
+                    <div>
+                        <strong>Upload Date:</strong> <span id="modalUploadDate">-</span>
+                    </div>
+                    <div>
+                        <strong>Status:</strong> <span id="modalStatus">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Document Viewer -->
+            <div class="document-viewer">
+                <div id="documentContent" style="position: relative;">
+                    <!-- Document will be displayed here -->
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div id="modalActions" class="action-buttons">
+                <!-- Action buttons will be added here dynamically -->
+            </div>
+
+            <!-- Feedback Section -->
+            <div id="modalFeedback" class="mt-4 p-4 bg-gray-100 rounded hidden">
+                <h4 class="font-semibold text-gray-800 mb-2">Teacher Feedback:</h4>
+                <p id="modalFeedbackText" class="text-gray-700"></p>
+                <p class="text-sm text-gray-500 mt-2" id="modalFeedbackDate"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="feedbackModal" class="modal">
+        <div class="modal-content max-w-md">
+            <span class="close" onclick="closeFeedbackModal()">&times;</span>
+            <h3 class="text-xl font-bold mb-4">Provide Feedback</h3>
+            <p class="text-sm text-gray-600 mb-3">Why are you rejecting this document?</p>
+            <textarea id="feedbackText" rows="4" placeholder="Enter specific feedback for the student. Be constructive and clear about what needs to be improved..." class="w-full p-3 border border-gray-300 rounded-lg mb-4"></textarea>
+            <div class="flex space-x-2 justify-end">
+                <button onclick="closeFeedbackModal()" class="btn btn-close">
+                    Cancel
+                </button>
+                <button onclick="submitRejection()" class="btn btn-reject">
+                    Reject with Feedback
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Database functions
+        function getDatabase() {
+            return JSON.parse(localStorage.getItem('mentorx_database') || '{}');
+        }
+
+        function updateDatabase(data) {
+            localStorage.setItem('mentorx_database', JSON.stringify(data));
+        }
+
+        function getAssignedStudentsForTeacher(teacherId) {
+            const db = getDatabase();
+            const mappings = db.student_teacher_mapping || [];
+            const students = db.students || [];
+            
+            const studentIds = mappings
+                .filter(m => m.teacherId === teacherId)
+                .map(m => m.studentId);
+                
+            return students.filter(s => studentIds.includes(s.id));
+        }
+
+        function getStudentUploads(studentId) {
+            const db = getDatabase();
+            return (db.student_uploads || []).filter(upload => upload.studentId === studentId);
+        }
+
+        function updateUploadStatus(uploadId, status, feedback = '') {
+            const db = getDatabase();
+            const uploadIndex = (db.student_uploads || []).findIndex(u => u.id === uploadId);
+            
+            if (uploadIndex !== -1) {
+                db.student_uploads[uploadIndex].status = status;
+                db.student_uploads[uploadIndex].feedback = feedback;
+                db.student_uploads[uploadIndex].reviewedDate = new Date().toISOString();
+                updateDatabase(db);
+                return true;
+            }
+            return false;
+        }
+
+        // Application logic
+        let currentUploadId = null;
+        let currentZoom = 1;
+        const currentTeacher = JSON.parse(sessionStorage.getItem('currentTeacher'));
+
+        if (!currentTeacher) {
+            window.location.href = 'teacher-login.html';
+        } else {
+            document.getElementById('teacherName').textContent = currentTeacher.name;
+            document.getElementById('welcomeTeacherName').textContent = currentTeacher.name;
+            loadAssignedStudents();
+            loadAssignedDocuments();
+            loadStudentUploads();
+        }
+
+        function logout() {
+            sessionStorage.removeItem('currentTeacher');
+            window.location.href = 'index.html';
+        }
+
+        function loadAssignedStudents() {
+            const students = getAssignedStudentsForTeacher(currentTeacher.id);
+            const container = document.getElementById('assignedStudents');
+            
+            if (!students || students.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-8">
+                        <p class="text-gray-600">No students assigned yet.</p>
+                        <p class="text-sm text-gray-500 mt-2">Please ask admin to assign students to you.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = students.map(student => `
+                <div class="p-4 bg-green-50 rounded-lg border border-green-200">
+                    <p class="font-semibold text-green-800">${student.name}</p>
+                    <p class="text-sm text-gray-600 mt-1">ID: ${student.username}</p>
+                    <div class="mt-2 text-xs text-gray-500">
+                        Uploads: ${getStudentUploads(student.id).length}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function uploadDocumentFile() {
+            const fileInput = document.getElementById('documentFile');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                showStatus('fileUploadStatus', 'Please select a file', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+
+                    const db = getDatabase();
+                    const students = getAssignedStudentsForTeacher(currentTeacher.id);
+                    
+                    if (!students || students.length === 0) {
+                        showStatus('fileUploadStatus', 'No students assigned to you yet. Please contact admin.', 'error');
+                        return;
+                    }
+                    
+                    // Initialize teacher_assignments if it doesn't exist
+                    if (!db.teacher_assignments) {
+                        db.teacher_assignments = [];
+                    }
+                    
+                    const documents = [];
+                    students.forEach(student => {
+                        jsonData.forEach(doc => {
+                            const documentName = doc.name || doc.document || doc.documentName || 'Unnamed Document';
+                            documents.push(documentName);
+                            
+                            db.teacher_assignments.push({
+                                id: `doc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                                teacherId: currentTeacher.id,
+                                studentId: student.id,
+                                documentName: documentName,
+                                assignedDate: new Date().toISOString()
+                            });
+                        });
+                    });
+
+                    updateDatabase(db);
+                    showStatus('fileUploadStatus', `Assigned ${jsonData.length} document(s) to ${students.length} student(s)`, 'success');
+                    loadAssignedDocuments();
+                    
+                    // Clear file input
+                    fileInput.value = '';
+                } catch (error) {
+                    showStatus('fileUploadStatus', 'Error reading file: ' + error.message, 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function addManualDocuments() {
+            const textarea = document.getElementById('manualDocuments');
+            const documents = textarea.value.split('\n')
+                .filter(doc => doc.trim() !== '')
+                .map(doc => doc.trim());
+
+            if (documents.length === 0) {
+                alert('Please enter at least one document name');
+                return;
+            }
+
+            const db = getDatabase();
+            const students = getAssignedStudentsForTeacher(currentTeacher.id);
+            
+            if (!students || students.length === 0) {
+                alert('No students assigned to you yet. Please contact admin.');
+                return;
+            }
+            
+            // Initialize teacher_assignments if it doesn't exist
+            if (!db.teacher_assignments) {
+                db.teacher_assignments = [];
+            }
+            
+            students.forEach(student => {
+                documents.forEach(doc => {
+                    db.teacher_assignments.push({
+                        id: `doc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                        teacherId: currentTeacher.id,
+                        studentId: student.id,
+                        documentName: doc,
+                        assignedDate: new Date().toISOString()
+                    });
+                });
+            });
+
+            updateDatabase(db);
+            textarea.value = '';
+            loadAssignedDocuments();
+            alert(`Assigned ${documents.length} document(s) to ${students.length} student(s)`);
+        }
+
+        function loadAssignedDocuments() {
+            const db = getDatabase();
+            const assignments = (db.teacher_assignments || []).filter(a => a.teacherId === currentTeacher.id);
+            const uniqueDocuments = [...new Set(assignments.map(a => a.documentName))];
+            
+            const container = document.getElementById('documentsList');
+            
+            if (uniqueDocuments.length === 0) {
+                container.innerHTML = '<p class="text-gray-600 text-sm">No documents assigned yet.</p>';
+                return;
+            }
+            
+            container.innerHTML = uniqueDocuments.map(doc => `
+                <span class="inline-flex items-center px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm">
+                    ${doc}
+                </span>
+            `).join('');
+        }
+
+        function loadStudentUploads() {
+            const students = getAssignedStudentsForTeacher(currentTeacher.id);
+            const tableBody = document.getElementById('studentUploadsTable');
+            const countElement = document.getElementById('uploadsCount');
+            
+            tableBody.innerHTML = '';
+            
+            if (!students || students.length === 0) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td colspan="5" class="py-4 px-4 border text-center text-gray-600">
+                        No students assigned yet
+                    </td>
+                `;
+                tableBody.appendChild(row);
+                countElement.textContent = 'No students assigned';
+                return;
+            }
+            
+            let totalUploads = 0;
+            let hasUploads = false;
+            
+            students.forEach(student => {
+                const uploads = getStudentUploads(student.id);
+                totalUploads += uploads.length;
+                
+                if (uploads.length > 0) {
+                    hasUploads = true;
+                    uploads.forEach(upload => {
+                        const status = upload.status || 'pending';
+                        const statusText = status === 'approved' ? 'Approved' : 
+                                         status === 'rejected' ? 'Rejected' : 'Pending Review';
+                        const statusClass = status === 'approved' ? 'status-approved' : 
+                                          status === 'rejected' ? 'status-rejected' : 'status-pending';
+                        
+                        const row = document.createElement('tr');
+                        row.className = 'hover:bg-gray-50';
+                        row.innerHTML = `
+                            <td class="py-3 px-4 border">
+                                <div class="font-medium">${student.name}</div>
+                                <div class="text-sm text-gray-500">${student.username}</div>
+                            </td>
+                            <td class="py-3 px-4 border font-medium">${upload.fileName}</td>
+                            <td class="py-3 px-4 border text-sm">${new Date(upload.uploadDate).toLocaleDateString()}</td>
+                            <td class="py-3 px-4 border">
+                                <span class="status-badge ${statusClass}">${statusText}</span>
+                            </td>
+                            <td class="py-3 px-4 border">
+                                <div class="flex space-x-2">
+                                    <button onclick="viewStudentDocument('${upload.id}', '${upload.fileName}', '${student.name}', '${status}', '${student.username}')" 
+                                            class="text-blue-600 hover:text-blue-800 text-sm font-medium">
+                                        View
+                                    </button>
+                                    ${status === 'pending' ? `
+                                        <button onclick="acceptDocument('${upload.id}')" 
+                                                class="text-green-600 hover:text-green-800 text-sm font-medium">
+                                            Accept
+                                        </button>
+                                        <button onclick="openFeedbackModal('${upload.id}')" 
+                                                class="text-red-600 hover:text-red-800 text-sm font-medium">
+                                            Reject
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </td>
+                        `;
+                        tableBody.appendChild(row);
+                    });
+                }
+            });
+            
+            if (!hasUploads) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td colspan="5" class="py-4 px-4 border text-center text-gray-600">
+                        No student uploads yet
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            }
+            
+            countElement.textContent = `${totalUploads} upload(s) found`;
+        }
+
+        function viewStudentDocument(uploadId, fileName, studentName, status, studentUsername) {
+            currentUploadId = uploadId;
+            currentZoom = 1;
+            
+            // Update modal information
+            document.getElementById('modalTitle').textContent = 'Document Viewer';
+            document.getElementById('modalStudentName').textContent = `${studentName} (${studentUsername})`;
+            document.getElementById('modalDocumentName').textContent = fileName;
+            document.getElementById('modalUploadDate').textContent = new Date().toLocaleDateString();
+            
+            const statusElement = document.getElementById('modalStatus');
+            const statusText = status === 'approved' ? 'Approved' : 
+                             status === 'rejected' ? 'Rejected' : 'Pending Review';
+            const statusClass = status === 'approved' ? 'status-approved' : 
+                              status === 'rejected' ? 'status-rejected' : 'status-pending';
+            
+            statusElement.innerHTML = `<span class="${statusClass}">${statusText}</span>`;
+            
+            // Display document content
+            const documentContent = document.getElementById('documentContent');
+            documentContent.innerHTML = '';
+            
+            // Determine file type and display accordingly
+            const fileExtension = fileName.split('.').pop().toLowerCase();
+            
+            if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'].includes(fileExtension)) {
+                // Image file - show actual image with zoom controls
+                documentContent.innerHTML = `
+                    <div class="zoom-controls">
+                        <button class="zoom-btn" onclick="zoomIn()">+</button>
+                        <button class="zoom-btn" onclick="zoomOut()">-</button>
+                        <button class="zoom-btn" onclick="resetZoom()">⟲</button>
+                    </div>
+                    <img id="documentImage" 
+                         src="https://via.placeholder.com/800x600/3B82F6/FFFFFF?text=Student+Uploaded+Image:${encodeURIComponent(fileName)}" 
+                         alt="${fileName}" 
+                         class="document-image transition-transform duration-200"
+                         style="transform: scale(${currentZoom})">
+                `;
+            } else if (fileExtension === 'pdf') {
+                // PDF file - show PDF viewer
+                documentContent.innerHTML = `
+                    <iframe src="https://docs.google.com/gview?url=https://example.com/documents/${encodeURIComponent(fileName)}&embedded=true" 
+                            class="document-pdf"
+                            frameborder="0">
+                    </iframe>
+                    <p class="text-sm text-gray-500 mt-2 text-center">PDF Document Viewer - ${fileName}</p>
+                `;
+            } else if (['doc', 'docx'].includes(fileExtension)) {
+                // Word document - show placeholder with download option
+                documentContent.innerHTML = `
+                    <div class="document-placeholder">
+                        <i>📄</i>
+                        <h4 class="text-lg font-semibold mb-2">Word Document</h4>
+                        <p class="text-gray-600 mb-4">File: ${fileName}</p>
+                        <p class="text-sm text-gray-500">Preview not available. Please download to view the document.</p>
+                    </div>
+                `;
+            } else {
+                // Other file types
+                documentContent.innerHTML = `
+                    <div class="document-placeholder">
+                        <i>📁</i>
+                        <h4 class="text-lg font-semibold mb-2">${fileName}</h4>
+                        <p class="text-gray-600 mb-4">File type: .${fileExtension}</p>
+                        <p class="text-sm text-gray-500">Document preview not available for this file type.</p>
+                    </div>
+                `;
+            }
+            
+            // Update action buttons
+            const modalActions = document.getElementById('modalActions');
+            const modalFeedback = document.getElementById('modalFeedback');
+            const modalFeedbackText = document.getElementById('modalFeedbackText');
+            const modalFeedbackDate = document.getElementById('modalFeedbackDate');
+            
+            if (status === 'pending') {
+                modalActions.innerHTML = `
+                    <button onclick="acceptDocument('${uploadId}')" class="btn btn-accept">
+                        ✓ Accept Document
+                    </button>
+                    <button onclick="openFeedbackModal('${uploadId}')" class="btn btn-reject">
+                        ✗ Reject Document
+                    </button>
+                    <button onclick="downloadDocument('${uploadId}', '${fileName}')" class="btn btn-download">
+                        ⬇ Download
+                    </button>
+                    <button onclick="closeDocumentModal()" class="btn btn-close">
+                        Close
+                    </button>
+                `;
+                modalFeedback.classList.add('hidden');
+            } else {
+                modalActions.innerHTML = `
+                    <button onclick="downloadDocument('${uploadId}', '${fileName}')" class="btn btn-download">
+                        ⬇ Download
+                    </button>
+                    <button onclick="closeDocumentModal()" class="btn btn-close">
+                        Close
+                    </button>
+                `;
+                
+                // Show feedback if available
+                const db = getDatabase();
+                const upload = (db.student_uploads || []).find(u => u.id === uploadId);
+                
+                if (upload && upload.feedback) {
+                    modalFeedbackText.textContent = upload.feedback;
+                    modalFeedbackDate.textContent = `Reviewed on: ${new Date(upload.reviewedDate).toLocaleDateString()}`;
+                    modalFeedback.classList.remove('hidden');
+                } else {
+                    modalFeedback.classList.add('hidden');
+                }
+            }
+            
+            // Show modal
+            document.getElementById('documentModal').style.display = 'block';
+        }
+
+        function zoomIn() {
+            currentZoom += 0.1;
+            updateZoom();
+        }
+
+        function zoomOut() {
+            if (currentZoom > 0.2) {
+                currentZoom -= 0.1;
+                updateZoom();
+            }
+        }
+
+        function resetZoom() {
+            currentZoom = 1;
+            updateZoom();
+        }
+
+        function updateZoom() {
+            const image = document.getElementById('documentImage');
+            if (image) {
+                image.style.transform = `scale(${currentZoom})`;
+            }
+        }
+
+        function closeDocumentModal() {
+            document.getElementById('documentModal').style.display = 'none';
+            currentZoom = 1;
+        }
+
+        function acceptDocument(uploadId) {
+            if (updateUploadStatus(uploadId, 'approved', 'Document approved by teacher')) {
+                showToast('Document accepted successfully!', 'success');
+                closeDocumentModal();
+                loadStudentUploads();
+            }
+        }
+
+        function openFeedbackModal(uploadId) {
+            currentUploadId = uploadId;
+            document.getElementById('feedbackText').value = '';
+            document.getElementById('feedbackModal').style.display = 'block';
+        }
+
+        function closeFeedbackModal() {
+            document.getElementById('feedbackModal').style.display = 'none';
+        }
+
+        function submitRejection() {
+            const feedback = document.getElementById('feedbackText').value.trim();
+            if (!feedback) {
+                alert('Please provide feedback for rejection');
+                return;
+            }
+
+            if (updateUploadStatus(currentUploadId, 'rejected', feedback)) {
+                showToast('Document rejected with feedback!', 'error');
+                closeFeedbackModal();
+                closeDocumentModal();
+                loadStudentUploads();
+            }
+        }
+
+        function downloadDocument(uploadId, fileName) {
+            // In a real application, this would download the actual file
+            // For demo, we'll create a dummy download
+            const element = document.createElement('a');
+            const content = `This is a demo file for: ${fileName}\n\nStudent: ${currentTeacher.name}'s student\nUpload ID: ${uploadId}\nDate: ${new Date().toLocaleDateString()}`;
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            element.setAttribute('href', url);
+            element.setAttribute('download', fileName + '.txt');
+            element.style.display = 'none';
+            document.body.appendChild(element);
+            element.click();
+            document.body.removeChild(element);
+            URL.revokeObjectURL(url);
+            
+            showToast('Download started!', 'success');
+        }
+
+        function printAllDocuments() {
+            const students = getAssignedStudentsForTeacher(currentTeacher.id);
+            
+            if (!students || students.length === 0) {
+                alert('No students assigned to print documents.');
+                return;
+            }
+            
+            let printContent = `
+                <html>
+                <head>
+                    <title>Student Documents - ${currentTeacher.name}</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.4; }
+                        h1 { color: #333; border-bottom: 2px solid #333; padding-bottom: 10px; }
+                        h2 { color: #065f46; margin-top: 25px; }
+                        table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+                        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+                        th { background-color: #f2f2f2; font-weight: bold; }
+                        .document-image { max-width: 200px; max-height: 150px; margin: 10px 0; border: 1px solid #ddd; }
+                        .status-approved { color: green; font-weight: bold; }
+                        .status-rejected { color: red; font-weight: bold; }
+                        .status-pending { color: orange; font-weight: bold; }
+                        .page-break { page-break-after: always; }
+                        .student-section { margin-bottom: 30px; }
+                        .no-uploads { text-align: center; color: #666; font-style: italic; padding: 20px; }
+                    </style>
+                </head>
+                <body>
+                    <h1>Student Documents Report</h1>
+                    <p><strong>Teacher:</strong> ${currentTeacher.name}</p>
+                    <p><strong>Generated on:</strong> ${new Date().toLocaleDateString()}</p>
+                    <hr style="margin: 20px 0;">
+            `;
+            
+            let hasData = false;
+            
+            students.forEach((student, index) => {
+                const uploads = getStudentUploads(student.id);
+                
+                printContent += `
+                    <div class="student-section ${index > 0 ? 'page-break' : ''}">
+                        <h2>${student.name} (${student.username})</h2>
+                `;
+                
+                if (uploads.length > 0) {
+                    hasData = true;
+                    printContent += `
+                        <table>
+                            <tr>
+                                <th>Document Name</th>
+                                <th>Upload Date</th>
+                                <th>Status</th>
+                                <th>Preview</th>
+                            </tr>
+                    `;
+                    
+                    uploads.forEach(upload => {
+                        const status = upload.status || 'pending';
+                        const statusClass = `status-${status}`;
+                        const statusText = status === 'approved' ? 'Approved' : 
+                                         status === 'rejected' ? 'Rejected' : 'Pending Review';
+                        
+                        printContent += `
+                            <tr>
+                                <td>${upload.fileName}</td>
+                                <td>${new Date(upload.uploadDate).toLocaleDateString()}</td>
+                                <td class="${statusClass}">${statusText}</td>
+                                <td>
+                                    <img src="https://via.placeholder.com/200x150/3B82F6/FFFFFF?text=Document+Preview" 
+                                         alt="${upload.fileName}" class="document-image">
+                                    ${upload.feedback ? `<p><strong>Feedback:</strong> ${upload.feedback}</p>` : ''}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    
+                    printContent += `</table>`;
+                } else {
+                    printContent += `<p class="no-uploads">No documents uploaded by this student</p>`;
+                }
+                
+                printContent += `</div>`;
+            });
+            
+            if (!hasData) {
+                printContent += `<p class="no-uploads">No student uploads available for printing</p>`;
+            }
+            
+            printContent += `
+                </body>
+                </html>
+            `;
+            
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(printContent);
+            printWindow.document.close();
+            printWindow.focus();
+            printWindow.print();
+        }
+
+        // Utility functions
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = 'mt-2 text-sm ' + (type === 'error' ? 'text-red-600' : 'text-green-600');
+        }
+
+        function showToast(message, type) {
+            // Create toast element
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 p-4 rounded-lg shadow-lg text-white z-50 ${
+                type === 'success' ? 'bg-green-600' : 'bg-red-600'
+            }`;
+            toast.textContent = message;
+            
+            document.body.appendChild(toast);
+            
+            // Remove toast after 3 seconds
+            setTimeout(() => {
+                document.body.removeChild(toast);
+            }, 3000);
+        }
+
+        // Close modals when clicking outside
+        window.onclick = function(event) {
+            const documentModal = document.getElementById('documentModal');
+            const feedbackModal = document.getElementById('feedbackModal');
+            
+            if (event.target === documentModal) {
+                closeDocumentModal();
+            }
+            if (event.target === feedbackModal) {
+                closeFeedbackModal();
+            }
+        }
+    </script>
+</body>
+</html>

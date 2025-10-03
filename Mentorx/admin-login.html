@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MentorX - Admin Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl p-8 w-full max-w-md">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-red-700">Admin Login</h1>
+            <p class="text-gray-600 mt-2">Enter your credentials to access the admin panel</p>
+        </div>
+        
+        <form id="adminLoginForm">
+            <div class="mb-4">
+                <label for="adminUsername" class="block text-gray-700 text-sm font-bold mb-2">Username</label>
+                <input type="text" id="adminUsername" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500" required>
+            </div>
+            <div class="mb-6">
+                <label for="adminPassword" class="block text-gray-700 text-sm font-bold mb-2">Password</label>
+                <input type="password" id="adminPassword" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500" required>
+            </div>
+            <button type="submit" class="w-full py-3 bg-red-600 text-white font-semibold rounded-lg shadow-md hover:bg-red-700 transition-colors duration-200">
+                Login
+            </button>
+        </form>
+        
+        <div class="mt-4 text-center">
+            <a href="index.html" class="text-red-600 hover:underline">Back to Home</a>
+        </div>
+        
+        <div id="loginError" class="mt-4 text-sm text-red-600 hidden"></div>
+    </div>
+
+    <script src="database.js"></script>
+    <script>
+        document.getElementById('adminLoginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('adminUsername').value;
+            const password = document.getElementById('adminPassword').value;
+            
+            const admin = authenticateUser(username, password, 'admin');
+            
+            if (admin) {
+                sessionStorage.setItem('currentAdmin', JSON.stringify(admin));
+                window.location.href = 'admin-dashboard.html';
+            } else {
+                document.getElementById('loginError').textContent = 'Invalid username or password';
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        });
+
+        // Check if already logged in
+        if (sessionStorage.getItem('currentAdmin')) {
+            window.location.href = 'admin-dashboard.html';
+        }
+    </script>
+</body>
+</html>
